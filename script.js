@@ -1,36 +1,65 @@
-document.getElementById("year").textContent = new Date().getFullYear();
-const header = document.getElementById("siteHeader");
-const updateHeader = () => header.classList.toggle("scrolled", window.scrollY > 12);
-updateHeader();
-window.addEventListener("scroll", updateHeader, {passive:true});
-const menuButton = document.querySelector(".menu-toggle");
-const navLinks = document.querySelector(".nav-links");
-if (menuButton && navLinks) {
-  menuButton.addEventListener("click", () => {
-    const open = navLinks.classList.toggle("open");
-    menuButton.setAttribute("aria-expanded", String(open));
-    menuButton.textContent = open ? "CLOSE ✕" : "MENU ☰";
-  });
-  navLinks.querySelectorAll("a").forEach(link => link.addEventListener("click", () => {
-    navLinks.classList.remove("open");
-    menuButton.setAttribute("aria-expanded", "false");
-    menuButton.textContent = "MENU ☰";
-  }));
+'use strict';
+const $ = selector => document.querySelector(selector);
+const $$ = selector => document.querySelectorAll(selector);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const menu = $('#menu'), nav = $('#navigation');
+function setMenu(open) { nav.classList.toggle('open',open);menu.setAttribute('aria-expanded',String(open));menu.textContent=open?'Close':'Menu'; }
+menu.addEventListener('click',()=>setMenu(!nav.classList.contains('open')));
+document.addEventListener('keydown',event=>{if(event.key==='Escape' && nav.classList.contains('open')){setMenu(false);menu.focus();}});
+document.documentElement.classList.add('js');
+const intro=$('.intro');
+if(intro){
+ let timer, closing,trigger;
+ function end(){clearTimeout(timer);intro.classList.add('out');const restore=intro.contains(document.activeElement)?$('.brand'):null;closing=setTimeout(()=>{intro.hidden=true;document.querySelectorAll('.mast,main > :not(.intro),footer').forEach(el=>el.inert=false);(trigger||restore)?.focus({preventScroll:true});},reduced.matches?0:480);}
+ function start(from){clearTimeout(closing);trigger=from;intro.hidden=false;intro.classList.remove('out');document.querySelectorAll('.mast,main > :not(.intro),footer').forEach(el=>el.inert=true);$('#skipintro').focus({preventScroll:true});timer=setTimeout(end,reduced.matches?500:2470);}
+ $('#skipintro').onclick=end;if($('#replay'))$('#replay').onclick=()=>start($('#replay'));intro.onkeydown=e=>{if(e.key==='Escape')end();if(e.key==='Tab'){e.preventDefault();$('#skipintro').focus();}};
+ try {const first=!localStorage.getItem('northlight.portfolio.intro.v2');localStorage.setItem('northlight.portfolio.intro.v2','seen');if(first && !reduced.matches)start(null);}catch{/* Storage disabled: leave the page accessible. */}
 }
-const observer = new IntersectionObserver((entries) => {
-  entries.forEach((entry) => {
-    if (entry.isIntersecting) {
-      entry.target.classList.add("visible");
-      observer.unobserve(entry.target);
-    }
-  });
-}, {threshold:0.12});
-document.querySelectorAll(".reveal").forEach((element) => observer.observe(element));
-const contactEmail = document.querySelector('a[href^="mailto:studionorthlights@gmail.com"]');
-if (contactEmail) {
-  const params = new URLSearchParams(window.location.search);
-  const packageName = params.get("package");
-  const topic = params.get("topic");
-  const subject = packageName ? packageName + " enquiry" : (topic === "workflow" ? "Workflow enquiry" : "NorthLight Studios project enquiry");
-  contactEmail.href = "mailto:studionorthlights@gmail.com?subject=" + encodeURIComponent(subject);
+if(!reduced.matches && 'IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){e.target.classList.add('seen');observer.unobserve(e.target);}});document.querySelectorAll('.reveal').forEach((el,i)=>{el.style.setProperty('--delay',(i%2)*65+'ms');observer.observe(el);});}
+const rig=$('.rig');if(rig&&!reduced.matches&&matchMedia('(hover:hover) and (min-width:900px)').matches){rig.onpointermove=e=>{const r=rig.getBoundingClientRect();rig.style.setProperty('--px',((e.clientX-r.left)/r.width-.5)*9+'px');rig.style.setProperty('--py',((e.clientY-r.top)/r.height-.5)*7+'px');};rig.onpointerleave=()=>{rig.style.removeProperty('--px');rig.style.removeProperty('--py');}}
+// Gallery viewer (unchanged from original)
+const viewer = $('#viewer'), photo = $('#viewimg');
+for (const anchor of document.querySelectorAll('[data-gallery]')) anchor.onclick = e => {
+  if (!viewer.showModal || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  const { gallery, name, built } = anchor.dataset;
+  $('#viewtitle').textContent = name + ' / ' + (built === '1' ? 'Working demonstration' : 'Design Concept — Visual Preview');
+  const controls = $('#views');
+  controls.replaceChildren();
+  function show(key, title) {
+    photo.src = `assets/v2/${gallery}-${key}.webp`;
+    photo.alt = name + ', ' + title + ' view';
+    for (const b of controls.children) b.setAttribute('aria-pressed', String(b.textContent === title));
+    if (!reduced.matches) photo.animate([{ opacity: .55 }, { opacity: 1 }], { duration: 190 });
+  }
+  for (const [key, title] of [['desk', 'Desktop'], ['mobile', 'Mobile'], ...(built === '1' ? [['dash', 'Dashboard']] : [])]) {
+    const b = document.createElement('button');
+    b.textContent = title;
+    b.onclick = () => show(key, title);
+    controls.append(b);
+  }
+  show('desk', 'Desktop');
+  viewer.showModal();
+};
+$('[data-close]').onclick = () => viewer.close();
+viewer.addEventListener('click', e => {
+  if (e.target === viewer) {
+    const r = viewer.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) viewer.close();
+  }
+});
+const steps = [...document.querySelectorAll('.step')]; steps.forEach((step, i) => step.onclick = () => {
+  steps.forEach(b => b.setAttribute('aria-pressed', String(b === step)));
+  const img = $('.flowimage');
+  img.src = `assets/v2/${step.dataset.image}.webp`;
+  const title = step.lastChild.textContent;
+  img.alt = 'Demonstration screen for ' + title;
+  $('.flow figcaption').textContent = '0' + (i + 1) + ' / ' + title;
+  $('.signal').style.setProperty('--progress', (i + 1) / steps.length);
+  if (!reduced.matches) img.animate([{ opacity: .4 }, { opacity: 1 }], { duration: 300 });
+});
+const email = $('#email'); if (email) {
+  const q = new URLSearchParams(location.search);
+  const subject = q.get('package') ? q.get('package') + ' enquiry' : q.get('topic') === 'workflow' ? 'Workflow enquiry' : 'NorthLight Studios project enquiry';
+  email.href = 'mailto:studionorthlights@gmail.com?subject=' + encodeURIComponent(subject);
 }
