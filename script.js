@@ -4,23 +4,44 @@ const $$ = selector => document.querySelectorAll(selector);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const menu = $('#menu'), nav = $('#navigation');
 function setMenu(open) { nav.classList.toggle('open',open);menu.setAttribute('aria-expanded',String(open));menu.textContent=open?'Close':'Menu'; }
-menu.addEventListener('click',()=>setMenu(!nav.classList.contains('open')));
-document.addEventListener('keydown',event=>{if(event.key==='Escape' && nav.classList.contains('open')){setMenu(false);menu.focus();}});
+menu?.addEventListener('click',()=>setMenu(!nav.classList.contains('open')));
+document.addEventListener('keydown',event=>{if(event.key==='Escape' && nav?.classList.contains('open')){setMenu(false);menu.focus();}});
 document.documentElement.classList.add('js');
+// NorthLight motion repair: play on each home load, honour reduced motion.
 const intro=$('.intro');
+const motionReady=()=>document.documentElement.classList.add('nl-motion-ready');
 if(intro){
- let timer, closing,trigger;
- function end(){clearTimeout(timer);intro.classList.add('out');const restore=intro.contains(document.activeElement)?$('.brand'):null;closing=setTimeout(()=>{intro.hidden=true;document.querySelectorAll('.mast,main > :not(.intro),footer').forEach(el=>el.inert=false);(trigger||restore)?.focus({preventScroll:true});},reduced.matches?0:480);}
- function start(from){clearTimeout(closing);trigger=from;intro.hidden=false;intro.classList.remove('out');document.querySelectorAll('.mast,main > :not(.intro),footer').forEach(el=>el.inert=true);$('#skipintro').focus({preventScroll:true});timer=setTimeout(end,reduced.matches?500:2470);}
- $('#skipintro').onclick=end;if($('#replay'))$('#replay').onclick=()=>start($('#replay'));intro.onkeydown=e=>{if(e.key==='Escape')end();if(e.key==='Tab'){e.preventDefault();$('#skipintro').focus();}};
- try {const first=!localStorage.getItem('northlight.portfolio.intro.v2');localStorage.setItem('northlight.portfolio.intro.v2','seen');if(first && !reduced.matches)start(null);}catch{/* Storage disabled: leave the page accessible. */}
-}
+ let timer, closing, trigger, active=false;
+ const skip=$('#skipintro'), replay=$('#replay');
+ const background=()=>document.querySelectorAll('.mast,main > :not(.intro),footer');
+ function end(){
+   if(!active)return;
+   active=false;clearTimeout(timer);clearTimeout(closing);
+   intro.classList.add('out');
+   closing=setTimeout(()=>{
+     intro.hidden=true;document.documentElement.classList.remove('nl-intro-active');
+     background().forEach(el=>el.inert=false);motionReady();
+     (trigger||$('.brand'))?.focus({preventScroll:true});
+   },reduced.matches?0:480);
+ }
+ function start(from){
+   clearTimeout(timer);clearTimeout(closing);trigger=from;active=true;
+   intro.hidden=false;intro.classList.remove('out');
+   document.documentElement.classList.add('nl-intro-active');
+   background().forEach(el=>el.inert=true);skip?.focus({preventScroll:true});
+   timer=setTimeout(end,2470);
+ }
+ if(skip)skip.onclick=end;
+ if(replay)replay.onclick=()=>start(replay);
+ intro.onkeydown=e=>{if(e.key==='Escape')end();if(e.key==='Tab'){e.preventDefault();skip?.focus();}};
+ if(!reduced.matches)start(null);else motionReady();
+}else motionReady();
 if(!reduced.matches && 'IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){e.target.classList.add('seen');observer.unobserve(e.target);}});document.querySelectorAll('.reveal').forEach((el,i)=>{el.style.setProperty('--delay',(i%2)*65+'ms');observer.observe(el);});}
 const rig=$('.rig');if(rig&&!reduced.matches&&matchMedia('(hover:hover) and (min-width:900px)').matches){rig.onpointermove=e=>{const r=rig.getBoundingClientRect();rig.style.setProperty('--px',((e.clientX-r.left)/r.width-.5)*9+'px');rig.style.setProperty('--py',((e.clientY-r.top)/r.height-.5)*7+'px');};rig.onpointerleave=()=>{rig.style.removeProperty('--px');rig.style.removeProperty('--py');}}
 // Gallery viewer (unchanged from original)
 const viewer = $('#viewer'), photo = $('#viewimg');
 for (const anchor of document.querySelectorAll('[data-gallery]')) anchor.onclick = e => {
-  if (!viewer.showModal || e.ctrlKey || e.metaKey) return;
+  if (!viewer?.showModal || e.ctrlKey || e.metaKey) return;
   e.preventDefault();
   const { gallery, name, built } = anchor.dataset;
   $('#viewtitle').textContent = name + ' / ' + (built === '1' ? 'Working demonstration' : 'Design Concept — Visual Preview');
@@ -41,8 +62,8 @@ for (const anchor of document.querySelectorAll('[data-gallery]')) anchor.onclick
   show('desk', 'Desktop');
   viewer.showModal();
 };
-$('[data-close]').onclick = () => viewer.close();
-viewer.addEventListener('click', e => {
+if ($('[data-close]') && viewer) $('[data-close]').onclick = () => viewer.close();
+viewer?.addEventListener('click', e => {
   if (e.target === viewer) {
     const r = viewer.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) viewer.close();
